@@ -10,7 +10,7 @@ h1,h2{color:light-dark(#14284b,#a9c1f0)}
 .dr{overflow:hidden;height:120px}
 .dr div{width:180px;height:120px;background:linear-gradient(90deg,#14B53A 33.33%,#FCD116 33.33% 66.66%,#CE1126 66.66%);animation:defile 7s linear infinite}
 @keyframes defile{from{transform:translateX(-180px)}to{transform:translateX(min(100vw - 32px,34rem))}}
-</style></head><body><div class="dr" role="img" aria-label="Drapeau du Mali"><div></div></div><h1>Pointage Anne Favié</h1><p id="msg" role="status"></p><main id="m"></main>
+</h1::before{content:"Discipline • Rigueur • Excellence";display:block;overflow:hidden;white-space:nowrap;background:#14284b;color:#FCD116;font-size:20px;padding:10px 0;margin-bottom:14px;border-radius:8px;animation:devise 9s linear infinite}@keyframes devise{from{text-indent:100%}to{text-indent:-100%}}></head><body><div class="dr" role="img" aria-label="Drapeau du Mali"><div></div></div><h1>Pointage Anne Favié</h1><p id="msg" role="status"></p><main id="m"></main>
 <script>
 let S=JSON.parse(sessionStorage.s||'null');
 const $=i=>document.getElementById(i),dire=t=>$('msg').textContent=t;
