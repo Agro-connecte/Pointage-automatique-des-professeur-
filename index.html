@@ -10,7 +10,7 @@ h1,h2{color:light-dark(#14284b,#a9c1f0)}
 .dr{overflow:hidden;height:120px}
 .dr div{width:180px;height:120px;background:linear-gradient(90deg,#14B53A 33.33%,#FCD116 33.33% 66.66%,#CE1126 66.66%);animation:defile 7s linear infinite}
 @keyframes defile{from{transform:translateX(-180px)}to{transform:translateX(min(100vw - 32px,34rem))}}
-body::before{content:"";display:block;height:90px;margin-bottom:12px;border-radius:8px;background:#fff url("https://raw.githubusercontent.com/Agro-connecte/Pointage-automatique-des-professeur-/main/logo-anne-favie.png") no-repeat;background-size:auto 80px;animation:logo 8s linear infinite}@keyframes logo{from{background-position:-260px center}to{background-position:calc(100% + 260px) center}}h1::before{content:"Discipline • Rigueur • Excellence";display:block;overflow:hidden;white-space:nowrap;background:#14284b;color:#FCD116;font-size:20px;padding:10px 0;margin-bottom:14px;border-radius:8px;animation:devise 9s linear infinite}@keyframes devise{from{text-indent:100%}to{text-indent:-100%}}</style></head><body><div class="dr" role="img" aria-label="Drapeau du Mali"><div></div></div><h1>Pointage Anne Favié</h1><p id="msg" role="status"></p><main id="m"></main>
+body::before{content:"";display:block;height:90px;margin-bottom:12px;border-radius:8px;background:#fff url("https://raw.githubusercontent.com/Agro-connecte/Pointage-automatique-des-professeur-/main/logo-anne-favie.png") no-repeat;background-size:auto 80px;animation:logo 8s linear infinite}@keyframes logo{from{background-position:-260px center}to{background-position:calc(100% + 260px) center}}h1::before{content:"Discipline • Rigueur • Excellence";display:block;overflow:hidden;white-space:nowrap;background:#14284b;color:#FCD116;font-size:20px;padding:10px 0;margin-bottom:14px;border-radius:8px;animation:devise 9s linear infinite}@keyframes devise{from{text-indent:100%}to{text-indent:-100%}}</style></head><body><div class="dr" role="img" aria-label="Drapeau du Mali"><div></div></div><h1>Pointage Anne Favié</h1><p id="msg" role="status"></p><button id="son" onclick="activer()" hidden>🔔 Activer la sonnerie</button><main id="m"></main>
 <script>
 let S=JSON.parse(sessionStorage.s||'null');
 const $=i=>document.getElementById(i),dire=t=>$('msg').textContent=t;
@@ -48,5 +48,15 @@ async function page(mois){
   +c.filter(u=>u.actif&&u.role!='directeur').map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button></div>').join('')
   +'<button onclick="agir(\'/api/cloturer\',{})">Clôturer le mois dernier et envoyer les bilans</button>'}
  $('m').innerHTML=h+'<button onclick="sortir()">Se déconnecter</button>';if(moi?.ouvert)chrono(new Date(moi.ouvert.debut))}
+// Rappel sonore de pointage (professeurs, du lundi au samedi)
+const HEURES=[8,10,12,14,15,17];let AC,dernier='';
+async function activer(){AC=AC||new AudioContext();await AC.resume();bip(1);$('son').hidden=true}
+function bip(n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.6;o.type='square';o.frequency.value=880;g.gain.value=.4;o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.4)}}
+function rappel(){const prof=S&&S.role=='professeur';$('son').hidden=!prof||AC?.state=='running';
+ const d=new Date(),h=d.getHours(),cle=d.toDateString()+h;
+ if(!prof||!d.getDay()||!HEURES.includes(h)||d.getMinutes()>4||cle==dernier||AC?.state!='running')return;
+ dernier=cle;bip(10);navigator.vibrate?.([500,200,500,200,500]);dire('⏰ Il est '+h+'H : pensez à pointer')}
+setInterval(rappel,2000);
+document.addEventListener('click',()=>{if(AC&&AC.state!='running')AC.resume()});
 page();
 </script></body></html>
