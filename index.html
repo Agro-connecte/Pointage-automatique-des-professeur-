@@ -48,14 +48,14 @@ async function page(mois){
   +c.filter(u=>u.actif&&u.role!='directeur').map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button></div>').join('')
   +'<button onclick="agir(\'/api/cloturer\',{})">Clôturer le mois dernier et envoyer les bilans</button>'}
  $('m').innerHTML=h+'<button onclick="sortir()">Se déconnecter</button>';if(moi?.ouvert)chrono(new Date(moi.ouvert.debut))}
-// Rappel sonore de pointage (professeurs, du lundi au samedi)
+// Rappel sonore de pointage (professeurs et surveillant, du lundi au samedi)
 const HEURES=[8,10,12,14,15,17];let AC,dernier='';
 async function activer(){AC=AC||new AudioContext();await AC.resume();bip(1);$('son').hidden=true}
 function bip(n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.6;o.type='square';o.frequency.value=880;g.gain.value=.4;o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.4)}}
-function rappel(){const prof=S&&S.role=='professeur';$('son').hidden=!prof||AC?.state=='running';
+function rappel(){const concerne=S&&['professeur','surveillant'].includes(S.role);$('son').hidden=!concerne||AC?.state=='running';
  const d=new Date(),h=d.getHours(),cle=d.toDateString()+h;
- if(!prof||!d.getDay()||!HEURES.includes(h)||d.getMinutes()>4||cle==dernier||AC?.state!='running')return;
- dernier=cle;bip(10);navigator.vibrate?.([500,200,500,200,500]);dire('⏰ Il est '+h+'H : pensez à pointer')}
+ if(!concerne||!d.getDay()||!HEURES.includes(h)||d.getMinutes()>4||cle==dernier||AC?.state!='running')return;
+ dernier=cle;bip(10);navigator.vibrate?.([500,200,500,200,500]);dire('⏰ Il est '+h+'H : '+(S.role=='surveillant'?'vérifiez les pointages':'pensez à pointer'))}
 setInterval(rappel,2000);
 document.addEventListener('click',()=>{if(AC&&AC.state!='running')AC.resume()});
 page();
