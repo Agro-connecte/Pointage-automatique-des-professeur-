@@ -26,6 +26,7 @@ function pointer(action){dire('Recherche de votre position…');navigator.geoloc
   await page();dire(r.message||'Enregistré')},
  ()=>dire('Autorisez la localisation pour pointer'),{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
 async function entrer(){S=await api('/api/login',{tel:$('tel').value,pin:$('pin').value});sessionStorage.s=JSON.stringify(S);dire('');page()}
+function supprimer(id){if(confirm('Supprimer définitivement ce compte ?'))agir('/api/supprimer',{id})}
 function corriger(id){const v=$('f'+id).value;if(v)agir('/api/corriger',{id,fin:new Date(v).toISOString()})}
 function signaler(id){const v=$('g'+id).value;if(v)agir('/api/signaler',{id,fin:new Date(v).toISOString()})}
 let T;function chrono(d){const f=()=>{const s=Math.max(0,Math.floor((Date.now()-d)/1000));if($('c'))$('c').textContent=[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};f();T=setInterval(f,1000)}
@@ -45,7 +46,7 @@ async function page(mois){
  h+='<h2>Pointages</h2>'+(d.lignes.map(l=>'<div class="l">'+esc(l.nom)+'<br>'+heure(l.debut)+' à '+heure(l.fin)+(dir?'<input type="datetime-local" id="f'+l.id+'"><button onclick="corriger('+l.id+')">Corriger le départ</button>':'')+'</div>').join('')||'<p>Aucun pointage ce mois-ci.</p>');
  if(dir){const c=await api('/api/comptes');
   h+='<h2>Ajouter ou modifier un compte</h2><input id="n" placeholder="Nom"><input id="t" type="tel" placeholder="Téléphone (+221…)"><input id="p" inputmode="numeric" placeholder="Code à 6 chiffres"><select id="r"><option value="professeur">Professeur</option><option value="surveillant">Surveillant</option></select><input id="x" type="number" placeholder="Prix de l’heure (FCFA)"><button onclick="ajouter()">Enregistrer le compte</button>'
-  +c.filter(u=>u.actif&&u.role!='directeur').map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button></div>').join('')
+  +c.filter(u=>u.role!='directeur'&&!u.tel.startsWith('supprime-')).map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')'+(u.actif?'<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button>':' (désactivé)')+'<button style="background:#b00020" onclick="supprimer('+u.id+')">Supprimer</button></div>').join('')
   +'<button onclick="agir(\'/api/cloturer\',{})">Clôturer le mois dernier et envoyer les bilans</button>'}
  $('m').innerHTML=h+'<button onclick="sortir()">Se déconnecter</button>';if(moi?.ouvert)chrono(new Date(moi.ouvert.debut))}
 // Rappel sonore de pointage (professeurs et surveillant, du lundi au samedi)

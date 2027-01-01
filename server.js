@@ -85,6 +85,14 @@ route('post','/api/comptes',DIR,async({body:b})=>{
  const r=await q('insert into users(nom,tel,role,pin,taux) values($1,$2,$3,$4,$5) on conflict(tel) do update set nom=$1,pin=$4,taux=$5,actif=true,echecs=0,bloque_jusqu=null where users.role=$3 returning id',[b.nom,b.tel.replace(/\s/g,''),b.role,hash(b.pin),Math.round(+b.taux)]);
  if(!r.length)fail('Ce numéro est déjà utilisé par un autre type de compte')});
 route('post','/api/desactiver',DIR,async({body})=>{await q("update users set actif=false where id=$1 and role<>'directeur'",[body.id])});
+// Suppression : le numéro est libéré ; les heures déjà pointées restent pour la paie
+route('post','/api/supprimer',DIR,async({body})=>{
+ const id=+body.id,[u]=await q("select 1 from users where id=$1 and role<>'directeur'",[id]);if(!u)fail('Compte introuvable');
+ const[x]=await q('select exists(select 1 from pointages where user_id=$1) or exists(select 1 from bilans where user_id=$1) h',[id]);
+ await q('delete from cours where user_id=$1',[id]);
+ if(x.h)await q("update users set actif=false,tel='supprime-'||id where id=$1",[id]);
+ else await q('delete from users where id=$1',[id]);
+ return{message:'Compte supprimé'}});
 route('post','/api/corriger',DIR,async({body})=>{
  const fin=new Date(body.fin);if(isNaN(fin)||fin>new Date())fail('Heure de départ invalide');
  const r=await q("update pointages set fin=$2 where id=$1 and $2>debut and $2<=debut+interval '12 hours' and not exists(select 1 from clotures where mois=to_char(debut at time zone $3,'YYYY-MM')) returning id",[body.id,fin,TZ]);
