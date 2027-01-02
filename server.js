@@ -151,6 +151,46 @@ const MONCOMPTE=`const base2=page;
 page=async function(mois){await base2(mois);if(!S)return;
  $('m').insertAdjacentHTML('beforeend','<h2>Mon compte</h2><input id="ma" type="password" inputmode="numeric" placeholder="Code actuel"><input id="mt" type="tel" placeholder="Nouveau numéro (+223…)"><input id="mp" type="password" inputmode="numeric" placeholder="Nouveau code à 6 chiffres"><input id="mq" type="password" inputmode="numeric" placeholder="Répétez le nouveau code"><button onclick="monCompte()">Modifier mon compte</button>')};
 function monCompte(){agir('/api/moncompte',{actuel:$('ma').value,tel:$('mt').value,pin:$('mp').value,pin2:$('mq').value})}`;
+// Mensualités : un PDF par professeur, partagé par le directeur sur WhatsApp
+const MENSUALITES='('+function(){
+ const base=page;let fiches=[],moisF='';
+ const cle=f=>'partage-'+moisF+'-'+f.uid;
+ const propre=t=>String(t).replace(/[\u202f\u00a0]/g,' ').replace(/’/g,"'").replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
+ function pdf(lignes){
+  const pages=[];for(let i=0;i<lignes.length;i+=45)pages.push(lignes.slice(i,i+45));
+  const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'],kids=[];
+  for(const p of pages){
+   const c='BT /F1 11 Tf 16 TL 50 800 Td '+p.map(l=>'('+propre(l).replace(/[\\()]/g,'\\$&')+') Tj T*').join(' ')+' ET';
+   const n=o.length+1;kids.push(n+' 0 R');
+   o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+(n+1)+' 0 R>>','<</Length '+c.length+'>>stream\n'+c+'\nendstream')}
+  o[1]='<</Type/Pages/Kids['+kids.join(' ')+']/Count '+kids.length+'>>';
+  let s='%PDF-1.4\n';const pos=o.map((x,i)=>{const d=s.length;s+=(i+1)+' 0 obj\n'+x+'\nendobj\n';return d});
+  const xref=s.length;
+  s+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+pos.map(d=>String(d).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF';
+  return Uint8Array.from(s,x=>x.charCodeAt(0))}
+ window.partager=async function(i){
+  const f=fiches[i],h=f.s.reduce((a,l)=>a+(new Date(l.fin)-new Date(l.debut))/36e5,0),m=f.s.reduce((a,l)=>a+(new Date(l.fin)-new Date(l.debut))/36e5*l.taux,0);
+  const t=['Collège Anne Favié','Discipline - Rigueur - Excellence','','Fiche de mensualité : '+moisF,'Professeur : '+f.nom,'',
+   ...f.s.slice().reverse().map(l=>heure(l.debut)+' à '+heure(l.fin)+'   '+((new Date(l.fin)-new Date(l.debut))/36e5).toFixed(2)+' h   ('+l.taux+' FCFA/h)'),
+   '','Total des heures : '+h.toFixed(2)+' h','Montant à payer : '+Math.round(m).toLocaleString('fr-FR')+' FCFA','','Signature du directeur :'];
+  const fichier=new File([pdf(t)],'Mensualite_'+f.nom.replace(/\s+/g,'_')+'_'+moisF+'.pdf',{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[fichier]})){
+   try{await navigator.share({files:[fichier]})}catch(e){if(e.name!=='AbortError')dire('Partage impossible, réessayez');return}
+   if(S.role==='directeur'){localStorage.setItem(cle(f),'1');$('pf'+i).textContent='Partagé ✓ (partager à nouveau)'}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(fichier);a.download=fichier.name;a.click();dire('PDF téléchargé : joignez-le dans WhatsApp')}};
+ page=async function(mois){await base(mois);if(!S||!['directeur','professeur'].includes(S.role))return;
+   const prof=S.role==='professeur';
+  const courant=new Date().toISOString().slice(0,7);
+  if(!mois){const d=new Date();d.setDate(0);mois=d.toISOString().slice(0,7)}
+  const r=await api('/api/mois?mois='+mois),g={};moisF=r.mois;
+  for(const l of r.lignes)(g[l.uid]||={uid:l.uid,nom:l.nom,s:[]}).s.push(l);
+  fiches=Object.values(g);
+  if(prof){if(!fiches.length)return;
+    $('m').querySelector(':scope>button[onclick="sortir()"]').insertAdjacentHTML('beforebegin','<h2>Ma fiche de mensualité</h2><p>Mois : '+moisF+'</p>'+(fiches[0].s.some(l=>!l.fin)?'<p>Départ manquant : demandez au directeur de le corriger.</p>':'<button id="pf0" onclick="partager(0)">Enregistrer ou partager mon PDF</button>'));return}
+   const h='<h2>Mensualités</h2><p>Mois : '+moisF+(moisF>=courant?' (provisoire)':'')+'. Pour un autre mois, changez « Mois » en haut.</p>'
+   +(fiches.map((f,i)=>'<div class="l">'+esc(f.nom)+(f.s.some(l=>!l.fin)?'<br>Départ manquant : corrigez-le avant de partager':'<button id="pf'+i+'" onclick="partager('+i+')">'+(localStorage.getItem(cle(f))?'Partagé ✓ (partager à nouveau)':'Partager sur WhatsApp')+'</button>')+'</div>').join('')||'<p>Aucun pointage ce mois-là.</p>');
+  $('m').querySelector(':scope>button[onclick="sortir()"]').insertAdjacentHTML('beforebegin',h)};
+}+')();';
 // Onglets : chaque partie s'ouvre et se ferme comme l'emploi du temps
 const ONGLETS=`const base3=page,ouverts=new Set();
 page=async function(mois){await base3(mois);if(!S)return;
@@ -166,7 +206,7 @@ page=async function(mois){await base3(mois);if(!S)return;
  if(fin)m.append(fin)};
 document.head.insertAdjacentHTML('beforeend','<style>.o{border:1px solid #8886;border-radius:8px;margin:10px 0;padding:0 12px}.o>summary{padding:14px 0;font-weight:700;font-size:1.15rem;cursor:pointer;color:light-dark(#14284b,#a9c1f0)}.o[open]{padding-bottom:12px}</style>')`;
 app.get('/',(req,res)=>{const fs=require('fs'),f=['index.html','index (5).html'].find(f=>fs.existsSync(__dirname+'/'+f));
- res.type('html').send(fs.readFileSync(__dirname+'/'+f,'utf8').replaceAll('+221…','+223…').replace('<option value="surveillant">Surveillant</option>',m=>m+'<option value="censeur">Censeur</option>').replace('\npage();\n</script>',()=>'\n'+EMPLOI+'\n'+MONCOMPTE+'\n'+ONGLETS+'\npage();\n</script>'))});
+ res.type('html').send(fs.readFileSync(__dirname+'/'+f,'utf8').replaceAll('+221…','+223…').replace('<option value="surveillant">Surveillant</option>',m=>m+'<option value="censeur">Censeur</option>').replace('\npage();\n</script>',()=>'\n'+EMPLOI+'\n'+MONCOMPTE+'\n'+MENSUALITES+'\n'+ONGLETS+'\npage();\n</script>'))});
 
 (async()=>{
  await db.query(`create table if not exists users(
