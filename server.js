@@ -85,6 +85,7 @@ route('post','/api/comptes',DIR,async({body:b})=>{
  const r=await q('insert into users(nom,tel,role,pin,taux) values($1,$2,$3,$4,$5) on conflict(tel) do update set nom=$1,pin=$4,taux=$5,actif=true,echecs=0,bloque_jusqu=null where users.role=$3 returning id',[b.nom,b.tel.replace(/\s/g,''),b.role,hash(b.pin),Math.round(+b.taux)]);
  if(!r.length)fail('Ce numéro est déjà utilisé par un autre type de compte')});
 route('post','/api/desactiver',DIR,async({body})=>{await q("update users set actif=false where id=$1 and role<>'directeur'",[body.id])});
+route('post','/api/activer',DIR,async({body})=>{await q("update users set actif=true,echecs=0,bloque_jusqu=null where id=$1 and role<>'directeur' and tel not like 'supprime-%'",[+body.id])});
 // Suppression : le numéro est libéré ; les heures déjà pointées restent pour la paie
 route('post','/api/supprimer',DIR,async({body})=>{
  const id=+body.id,[u]=await q("select 1 from users where id=$1 and role<>'directeur'",[id]);if(!u)fail('Compte introuvable');
