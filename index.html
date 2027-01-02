@@ -1,12 +1,18 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pointage des professeurs</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pointage Anne Favié</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#14284b"><link rel="icon" href="/icone-192.png"><link rel="apple-touch-icon" href="/icone-192.png">
 <style>
-:root{color-scheme:light dark;--a:#0b6b57}
+:root{color-scheme:light dark;--a:#14284b}
 body{font:17px system-ui,sans-serif;max-width:34rem;margin:auto;padding:16px}
 input,select,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #888}
 button{background:var(--a);color:#fff;border:0;font-weight:600}
 #go{padding:28px;font-size:1.4rem}
+h1,h2{color:light-dark(#14284b,#a9c1f0)}
 .l{border-bottom:1px solid #8885;padding:10px 0}
-</style></head><body><h1>Pointage des professeurs</h1><p id="msg" role="status"></p><main id="m"></main>
+.dr{overflow:hidden;height:120px}
+.dr div{width:180px;height:120px;background:linear-gradient(90deg,#14B53A 33.33%,#FCD116 33.33% 66.66%,#CE1126 66.66%);animation:defile 7s linear infinite}
+@keyframes defile{from{transform:translateX(-180px)}to{transform:translateX(min(100vw - 32px,34rem))}}
+body::before{content:"";display:block;height:90px;margin-bottom:12px;border-radius:8px;background:#fff url("https://raw.githubusercontent.com/Agro-connecte/Pointage-automatique-des-professeur-/main/logo-anne-favie.png") no-repeat;background-size:auto 80px;animation:logo 8s linear infinite}@keyframes logo{from{background-position:-260px center}to{background-position:calc(100% + 260px) center}}h1::before{content:"Discipline • Rigueur • Excellence";display:block;overflow:hidden;white-space:nowrap;background:#14284b;color:#FCD116;font-size:20px;padding:10px 0;margin-bottom:14px;border-radius:8px;animation:devise 9s linear infinite}@keyframes devise{from{text-indent:100%}to{text-indent:-100%}}#rapport{display:none}
+@media print{:root{color-scheme:light}body::before,body>*:not(#rapport){display:none!important}#rapport{display:block}#rapport td{border:1px solid #000;padding:6px}#rapport table{border-collapse:collapse;width:100%}}
+</style></head><body><div class="dr" role="img" aria-label="Drapeau du Mali"><div></div></div><h1>Pointage Anne Favié</h1><p id="msg" role="status"></p><button id="son" onclick="activer()" hidden>🔔 Activer la sonnerie</button><main id="m"></main>
 <script>
 let S=JSON.parse(sessionStorage.s||'null');
 const $=i=>document.getElementById(i),dire=t=>$('msg').textContent=t;
@@ -16,24 +22,51 @@ async function api(url,body){const r=await fetch(url,{method:body?'POST':'GET',h
  const j=await r.json();if(!r.ok){if(r.status==401&&S){sortir()}throw dire(j.erreur),j}return j}
 function sortir(){sessionStorage.clear();S=null;page()}
 async function agir(url,body){const r=await api(url,body);await page();dire(r.message||'Enregistré')}
-function pointer(){dire('Recherche de votre position…');navigator.geolocation.getCurrentPosition(
- p=>agir('/api/pointer',{lat:p.coords.latitude,lng:p.coords.longitude,precision:p.coords.accuracy}),
+function pointer(action){dire('Recherche de votre position…');navigator.geolocation.getCurrentPosition(
+ async p=>{const b={action,lat:p.coords.latitude,lng:p.coords.longitude,precision:p.coords.accuracy},r=await api('/api/pointer',b);
+  if(r.confirmer){if(!confirm(r.confirmer)){await page();return dire('Aucune nouvelle arrivée enregistrée')}return agir('/api/pointer',{...b,confirme:true})}
+  await page();dire(r.message||'Enregistré')},
  ()=>dire('Autorisez la localisation pour pointer'),{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
 async function entrer(){S=await api('/api/login',{tel:$('tel').value,pin:$('pin').value});sessionStorage.s=JSON.stringify(S);dire('');page()}
+function supprimer(id){if(confirm('Supprimer définitivement ce compte ?'))agir('/api/supprimer',{id})}
 function corriger(id){const v=$('f'+id).value;if(v)agir('/api/corriger',{id,fin:new Date(v).toISOString()})}
+function signaler(id){const v=$('g'+id).value;if(v)agir('/api/signaler',{id,fin:new Date(v).toISOString()})}
+let T;function chrono(d){const f=()=>{const s=Math.max(0,Math.floor((Date.now()-d)/1000));if($('c'))$('c').textContent=[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};f();T=setInterval(f,1000)}
 function ajouter(){agir('/api/comptes',{nom:$('n').value,tel:$('t').value,pin:$('p').value,role:$('r').value,taux:$('x').value||0})}
+let D;
+const total=k=>D.totaux.reduce((a,t)=>a+t[k],0);
+function lignesRapport(){return[['Professeur','Heures','Montant (FCFA)'],...[...D.totaux].sort((a,b)=>a.nom.localeCompare(b.nom)).map(t=>[t.nom,String(t.heures).replace('.',','),t.montant]),['TOTAL',String(+total('heures').toFixed(2)).replace('.',','),total('montant')]]}
+function telecharger(){const t='\ufeff'+lignesRapport().map(l=>l.map(v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(';')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='rapport-'+D.mois+'.csv';a.click()}
+function imprimer(){let z=$('rapport');if(!z){z=document.createElement('div');z.id='rapport';document.body.append(z)}
+ z.innerHTML='<h2>Pointage Anne Favié : rapport '+esc(D.mois)+'</h2><table>'+lignesRapport().map(l=>'<tr>'+l.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</table><p>Signature du directeur :</p>';window.print()}
 async function page(mois){
+ clearInterval(T);let moi;
  if(!S){$('m').innerHTML='<input id="tel" type="tel" placeholder="Téléphone (+221…)"><input id="pin" type="password" inputmode="numeric" placeholder="Code à 6 chiffres"><button onclick="entrer()">Se connecter</button>';return}
  const d=await api('/api/mois'+(mois?'?mois='+mois:'')),dir=S.role=='directeur';
  let h='<p>'+esc(S.nom)+'</p>';
- if(S.role=='professeur')h+='<button id="go" onclick="pointer()">Pointer arrivée ou départ</button>';
+ if(S.role=='professeur'){moi=await api('/api/moi');const o=moi.ouvert;
+  if(o)h+='<p>Séance en cours : <b id="c"></b></p>';
+  h+='<button id="go" onclick="pointer(\''+(o?'sortie':'arrivee')+'\')">'+(o?'Sortie':'Arrivée')+'</button><p>Cette semaine (séances terminées) : <b>'+moi.semaine+' h</b></p>';
+  if(o)h+='<label>Départ oublié ? Heure réelle de sortie<input type="datetime-local" id="g'+o.id+'"></label><button onclick="signaler('+o.id+')">Signaler l’oubli</button>'}
+ if(dir){const g=await api('/api/signalements');if(g.length)h+='<h2>Oublis à valider</h2>'+g.map(x=>'<div class="l">'+esc(x.nom)+'<br>'+heure(x.debut)+' à '+heure(x.fin)+'<button onclick="agir(\'/api/decider\',{id:'+x.id+',valider:true})">Valider</button><button onclick="agir(\'/api/decider\',{id:'+x.id+'})">Refuser</button></div>').join('')}
  h+='<label>Mois <input type="month" value="'+d.mois+'" onchange="page(this.value)"></label>';
+ if(dir){D=d;h+='<button onclick="telecharger()">Télécharger le rapport (Excel)</button><button onclick="imprimer()">Imprimer le rapport</button>'}
  if(d.totaux.length)h+='<h2>Montants du mois</h2>'+d.totaux.map(t=>'<div class="l">'+esc(t.nom)+' : '+t.heures+' h, <b>'+t.montant.toLocaleString('fr-FR')+' FCFA</b></div>').join('');
- h+='<h2>Pointages</h2>'+(d.lignes.map(l=>'<div class="l">'+esc(l.nom)+'<br>'+heure(l.debut)+' à '+heure(l.fin)+(dir&&!l.fin?'<input type="datetime-local" id="f'+l.id+'"><button onclick="corriger('+l.id+')">Corriger le départ</button>':'')+'</div>').join('')||'<p>Aucun pointage ce mois-ci.</p>');
+ h+='<h2>Pointages</h2>'+(d.lignes.map(l=>'<div class="l">'+esc(l.nom)+'<br>'+heure(l.debut)+' à '+heure(l.fin)+(dir?'<input type="datetime-local" id="f'+l.id+'"><button onclick="corriger('+l.id+')">Corriger le départ</button>':'')+'</div>').join('')||'<p>Aucun pointage ce mois-ci.</p>');
  if(dir){const c=await api('/api/comptes');
   h+='<h2>Ajouter ou modifier un compte</h2><input id="n" placeholder="Nom"><input id="t" type="tel" placeholder="Téléphone (+221…)"><input id="p" inputmode="numeric" placeholder="Code à 6 chiffres"><select id="r"><option value="professeur">Professeur</option><option value="surveillant">Surveillant</option></select><input id="x" type="number" placeholder="Prix de l’heure (FCFA)"><button onclick="ajouter()">Enregistrer le compte</button>'
-  +c.filter(u=>u.actif&&u.role!='directeur').map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button></div>').join('')
+  +c.filter(u=>u.role!='directeur'&&!u.tel.startsWith('supprime-')).map(u=>'<div class="l">'+esc(u.nom)+' ('+u.role+', '+esc(u.tel)+')'+(u.actif?'<button onclick="agir(\'/api/desactiver\',{id:'+u.id+'})">Désactiver</button>':' (désactivé)<button style="background:#14804a" onclick="agir(\'/api/activer\',{id:'+u.id+'})">Activer</button>')+'<button style="background:#b00020" onclick="supprimer('+u.id+')">Supprimer</button></div>').join('')
   +'<button onclick="agir(\'/api/cloturer\',{})">Clôturer le mois dernier et envoyer les bilans</button>'}
- $('m').innerHTML=h+'<button onclick="sortir()">Se déconnecter</button>'}
+ $('m').innerHTML=h+'<button onclick="sortir()">Se déconnecter</button>';if(moi?.ouvert)chrono(new Date(moi.ouvert.debut))}
+// Rappel sonore de pointage (professeurs et surveillant, du lundi au samedi)
+const HEURES=[8,10,12,14,15,17];let AC,dernier='';
+async function activer(){AC=AC||new AudioContext();await AC.resume();bip(1);$('son').hidden=true}
+function bip(n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.6;o.type='square';o.frequency.value=880;g.gain.value=.4;o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.4)}}
+function rappel(){const concerne=S&&['professeur','surveillant'].includes(S.role);$('son').hidden=!concerne||AC?.state=='running';
+ const d=new Date(),h=d.getHours(),cle=d.toDateString()+h;
+ if(!concerne||!d.getDay()||!HEURES.includes(h)||d.getMinutes()>4||cle==dernier||AC?.state!='running')return;
+ dernier=cle;bip(10);navigator.vibrate?.([500,200,500,200,500]);dire('⏰ Il est '+h+'H : '+(S.role=='surveillant'?'vérifiez les pointages':'pensez à pointer'))}
+setInterval(rappel,2000);
+document.addEventListener('click',()=>{if(AC&&AC.state!='running')AC.resume()});
 page();
 </script></body></html>
