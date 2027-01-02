@@ -157,9 +157,9 @@ const MENSUALITES='('+function(){
  const base=page;let fiches=[],moisF='';
  const cle=f=>'partage-'+moisF+'-'+f.uid;
  const propre=t=>String(t).replace(/[\u202f\u00a0]/g,' ').replace(/’/g,"'").replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
- function pdf(lignes){
+ function pdf(lignes,police='Helvetica'){
   const pages=[];for(let i=0;i<lignes.length;i+=45)pages.push(lignes.slice(i,i+45));
-  const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'],kids=[];
+  const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/'+police+'/Encoding/WinAnsiEncoding>>'],kids=[];
   for(const p of pages){
    const c='BT /F1 11 Tf 16 TL 50 800 Td '+p.map(l=>'('+propre(l).replace(/[\\()]/g,'\\$&')+') Tj T*').join(' ')+' ET';
    const n=o.length+1;kids.push(n+' 0 R');
@@ -169,6 +169,21 @@ const MENSUALITES='('+function(){
   const xref=s.length;
   s+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+pos.map(d=>String(d).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF';
   return Uint8Array.from(s,x=>x.charCodeAt(0))}
+ window.recap=function(){
+  const col=(a,b,c,d)=>String(a).padEnd(4)+String(b).slice(0,27).padEnd(28)+String(c).padStart(8)+String(d).padStart(15)+'   ';
+  const fcfa=v=>Math.round(v).toLocaleString('fr-FR'),trait='-'.repeat(75);
+  const tete=['Collège Anne Favié','Discipline - Rigueur - Excellence','','RECAPITULATIF DES MENSUALITES : '+moisF+(moisF>=new Date().toISOString().slice(0,7)?' (PROVISOIRE)':''),'',col('N°','Professeur','Heures','Montant FCFA')+'Signature',trait];
+  let th=0,tm=0,manque=false;
+  const rangs=[...fiches].sort((a,b)=>a.nom.localeCompare(b.nom)).map((f,i)=>{
+   let h=0,m=0,x='';
+   for(const l of f.s){if(!l.fin){x=' *';manque=true;continue}const d=(new Date(l.fin)-new Date(l.debut))/36e5;h+=d;m+=d*l.taux}
+   th+=h;tm+=Math.round(m);
+   return col(i+1,f.nom.slice(0,25)+x,h.toFixed(2),fcfa(m))+'..........'});
+  const t=[];for(let i=0;i<rangs.length;i+=18){t.push(...tete);for(const r of rangs.slice(i,i+18))t.push(r,'');while(t.length%45)t.push('')}
+  while(t.length&&!t[t.length-1])t.pop();
+  if((t.length%45)>37)while(t.length%45)t.push('');
+  t.push(trait,col('','TOTAL GENERAL',th.toFixed(2),fcfa(tm)),'',...(manque?['* Départ manquant : séance non comptée.','']:[]),'Signature du directeur :');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pdf(t,'Courier')],{type:'application/pdf'}));a.download='Recapitulatif_mensualites_'+moisF+'.pdf';a.click()};
  window.partager=async function(i){
   const f=fiches[i],h=f.s.reduce((a,l)=>a+(new Date(l.fin)-new Date(l.debut))/36e5,0),m=f.s.reduce((a,l)=>a+(new Date(l.fin)-new Date(l.debut))/36e5*l.taux,0);
   const t=['Collège Anne Favié','Discipline - Rigueur - Excellence','','Fiche de mensualité : '+moisF,'Professeur : '+f.nom,'',
@@ -189,6 +204,7 @@ const MENSUALITES='('+function(){
   if(prof){if(!fiches.length)return;
     $('m').querySelector(':scope>button[onclick="sortir()"]').insertAdjacentHTML('beforebegin','<h2>Ma fiche de mensualité</h2><p>Mois : '+moisF+'</p>'+(fiches[0].s.some(l=>!l.fin)?'<p>Départ manquant : demandez au directeur de le corriger.</p>':'<button id="pf0" onclick="partager(0)">Enregistrer ou partager mon PDF</button>'));return}
    const h='<h2>Mensualités</h2><p>Mois : '+moisF+(moisF>=courant?' (provisoire)':'')+'. Pour un autre mois, changez « Mois » en haut.</p>'
+   +(fiches.length?'<button onclick="recap()">Télécharger le récapitulatif (PDF)</button>':'')
    +(fiches.map((f,i)=>'<div class="l">'+esc(f.nom)+(f.s.some(l=>!l.fin)?'<br>Départ manquant : corrigez-le avant de partager':'<button id="pf'+i+'" onclick="partager('+i+')">'+(localStorage.getItem(cle(f))?'Partagé ✓ (partager à nouveau)':'Partager sur WhatsApp')+'</button>')+'</div>').join('')||'<p>Aucun pointage ce mois-là.</p>');
   $('m').querySelector(':scope>button[onclick="sortir()"]').insertAdjacentHTML('beforebegin',h)};
 }+')();';
